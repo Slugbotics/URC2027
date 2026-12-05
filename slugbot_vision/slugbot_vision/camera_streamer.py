@@ -5,7 +5,10 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.duration import Duration
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 
-CAMERA_IDS = [0, 1]
+CAMERA_IDS = [
+    "/dev/v4l/by-id/usb-Arducam_Technology_Co.__Ltd._Arducam_OV9281_USB_Camera_UC762-video-index0",
+    "/dev/v4l/by-id/usb-icSpring_icspring_camera_2409181858122-video-index0"
+]
 PORTS = [5000, 5001]
 LAPTOP_IP = '192.168.1.2' # TODO: Change this
 WIDTH = 640
@@ -51,8 +54,14 @@ class CameraStreamer (Node):
             self.caps[index].release()
         if self.writers[index] is not None:
             self.writers[index].release()
+        
         self.caps[index] = cv2.VideoCapture(CAMERA_IDS[index])
+        self.caps[index].set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+        self.caps[index].set(cv2.CAP_PROP_FRAME_WIDTH, WIDTH)
+        self.caps[index].set(cv2.CAP_PROP_FRAME_HEIGHT, HEIGHT)
+        self.caps[index].set(cv2.CAP_PROP_FPS, 30)
         self.caps[index].set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        
         self.writers[index] = cv2.VideoWriter(self.pipelines[index], cv2.CAP_GSTREAMER, 0, 50, (WIDTH, HEIGHT), True)
     
     def send_image(self, index):
@@ -69,7 +78,8 @@ class CameraStreamer (Node):
             self.reconnect(index)
             return
 
-        frame = cv2.resize(frame, (WIDTH, HEIGHT))
+        if frame.shape[0] != HEIGHT or frame.shape[1] != WIDTH:
+            frame = cv2.resize(frame, (WIDTH, HEIGHT))
         writer.write(frame)
 
     def destroy_node(self):
